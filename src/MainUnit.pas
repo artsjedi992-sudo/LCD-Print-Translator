@@ -143,7 +143,7 @@ end;
 
 function TMainForm.ExtractLCDExpressions(const Source: string): TStringList;
 var
-  I, J, StartPos, Depth: Integer;
+  I, J, StartPos, EndPos, NextPos, Depth: Integer;
   InString, Escaped, InLineComment, InBlockComment: Boolean;
   Expr: string;
   Seen: TStringList;
@@ -245,18 +245,23 @@ begin
 
           if (J <= Length(Source)) and (Depth = 0) then
           begin
-            Inc(J);
-            while (J <= Length(Source)) and (Source[J] in [#9, #10, #13, ' ']) do Inc(J);
-            if (J <= Length(Source)) and (Source[J] = ';') then
-              Expr := Copy(Source, StartPos, J - StartPos + 1)
+            EndPos := J;
+            NextPos := J + 1;
+            while (NextPos <= Length(Source)) and
+              (Source[NextPos] in [#9, #10, #13, ' ']) do Inc(NextPos);
+            if (NextPos <= Length(Source)) and (Source[NextPos] = ';') then
+            begin
+              EndPos := NextPos;
+              I := NextPos + 1;
+            end
             else
-              Expr := Copy(Source, StartPos, J - StartPos);
+              I := J + 1;
+            Expr := Copy(Source, StartPos, EndPos - StartPos + 1);
             if ContainsCyrillic(Expr) and (Seen.IndexOf(Expr) < 0) then
             begin
               Seen.Add(Expr);
               Result.Add(Expr);
             end;
-            I := J + 1;
             InString := False;
             Escaped := False;
             Continue;

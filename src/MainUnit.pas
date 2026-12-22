@@ -29,6 +29,7 @@ type
     procedure AddItem(const Expr: string);
     function ExtractLCDExpressions(const Source: string): TStringList;
     function ContainsCyrillic(const S: string): Boolean;
+    function CountCharacters(const S: string): Integer;
     function ReplaceEvery(const Source, OldValue, NewValue: string): string;
   public
     constructor Create(AOwner: TComponent); override;
@@ -104,6 +105,19 @@ begin
   Items.Clear;
   while Scroll.ControlCount > 0 do
     Scroll.Controls[0].Free;
+end;
+
+function TMainForm.CountCharacters(const S: string): Integer;
+var
+  I: Integer;
+  B: Byte;
+begin
+  Result := 0;
+  for I := 1 to Length(S) do
+  begin
+    B := Ord(S[I]);
+    if (B and $C0) <> $80 then Inc(Result);
+  end;
 end;
 
 function TMainForm.ContainsCyrillic(const S: string): Boolean;
@@ -231,7 +245,12 @@ begin
 
           if (J <= Length(Source)) and (Depth = 0) then
           begin
-            Expr := Copy(Source, StartPos, J - StartPos + 1);
+            Inc(J);
+            while (J <= Length(Source)) and (Source[J] in [#9, #10, #13, ' ']) do Inc(J);
+            if (J <= Length(Source)) and (Source[J] = ';') then
+              Expr := Copy(Source, StartPos, J - StartPos + 1)
+            else
+              Expr := Copy(Source, StartPos, J - StartPos);
             if ContainsCyrillic(Expr) and (Seen.IndexOf(Expr) < 0) then
             begin
               Seen.Add(Expr);
@@ -296,8 +315,8 @@ begin
   Item.CountInfo := TLabel.Create(Scroll);
   Item.CountInfo.Parent := Scroll;
   Item.CountInfo.SetBounds(946, Y + 25, 205, 20);
-  Item.CountInfo.Caption := IntToStr(Length(Expr)) + ' / ' +
-    IntToStr(Length(Expr)) + ' chars';
+  Item.CountInfo.Caption := IntToStr(CountCharacters(Expr)) + ' / ' +
+    IntToStr(CountCharacters(Expr)) + ' chars';
 
   Items.Add(Item);
 end;
@@ -307,8 +326,8 @@ var
   Item: TTranslationItem;
 begin
   Item := TTranslationItem(Items[TEdit(Sender).Tag]);
-  Item.CountInfo.Caption := IntToStr(Length(Item.OriginalExpr)) + ' / ' +
-    IntToStr(Length(Item.EditExpr.Text)) + ' chars';
+  Item.CountInfo.Caption := IntToStr(CountCharacters(Item.OriginalExpr)) + ' / ' +
+    IntToStr(CountCharacters(Item.EditExpr.Text)) + ' chars';
 end;
 
 procedure TMainForm.OpenButtonClick(Sender: TObject);

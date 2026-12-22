@@ -7,6 +7,12 @@
       <TargetFileExt Value="exe"/>
     </General>
     <MainUnit Value="0"/>
+    <RequiredPackages Count="1">
+      <Item1>
+        <PackageName Value="LCL"/>
+        <PackageType Value="RunTimeOnly"/>
+      </Item1>
+    </RequiredPackages>
     <Units Count="1">
       <Unit0>
         <Filename Value="src/LCDPrintTranslator.lpr"/>

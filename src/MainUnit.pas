@@ -134,7 +134,7 @@ begin
     begin
       B2 := Ord(S[I + 1]);
       if ((B1 = $D0) and (B2 >= $80) and (B2 <= $BF)) or
-         ((B1 = $D1) and (B2 >= $80) and (B2 <= $8F)) then
+         ((B1 = $D1) and (B2 >= $80) and (B2 <= $BF)) then
         Exit(True);
     end;
     Inc(I);

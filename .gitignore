@@ -1,0 +1,8 @@
+bin/
+lib/
+*.compiled
+*.o
+*.ppu
+*.or
+*.rst
+*.bak

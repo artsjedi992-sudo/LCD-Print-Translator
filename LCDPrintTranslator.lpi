@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CONFIG>
+  <ProjectOptions>
+    <Version Value="12"/>
+    <General>
+      <Title Value="LCD Print Translator"/>
+      <TargetFileExt Value="exe"/>
+    </General>
+    <BuildModes Count="1">
+      <Item1 Name="Release" Default="True"/>
+    </BuildModes>
+    <CompilerOptions>
+      <Target>
+        <Filename Value="bin/LCDPrintTranslator"/>
+      </Target>
+      <SearchPaths>
+        <OtherUnitFiles Value="src"/>
+        <UnitOutputDirectory Value="lib/$(TargetCPU)-$(TargetOS)"/>
+      </SearchPaths>
+      <Linking>
+        <Options>
+          <Win32>
+            <GraphicApplication Value="True"/>
+          </Win32>
+        </Options>
+      </Linking>
+    </CompilerOptions>
+  </ProjectOptions>
+</CONFIG>

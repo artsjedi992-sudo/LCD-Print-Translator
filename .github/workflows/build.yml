@@ -24,8 +24,13 @@ jobs:
           New-Item -ItemType Directory -Force bin | Out-Null
           lazbuild -B --bm=Release LCDPrintTranslator.lpi
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          # Lazarus currently links the EXE into the repository root.
+          # Copy it into bin so the artifact upload step can find it.
+          if (Test-Path "LCDPrintTranslator.exe") {
+            Copy-Item "LCDPrintTranslator.exe" "bin/LCDPrintTranslator.exe" -Force
+          }
           if (-not (Test-Path "bin/LCDPrintTranslator.exe")) {
-            throw "Build finished but bin/LCDPrintTranslator.exe was not found."
+            throw "Build finished but neither the root EXE nor bin/LCDPrintTranslator.exe was found."
           }
 
       - name: Publish EXE artifact

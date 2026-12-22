@@ -1,0 +1,36 @@
+name: Build Windows application
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Install Lazarus and Free Pascal
+        uses: gcarreno/setup-lazarus@v3
+        with:
+          lazarus-version: "3.6"
+          with-cache: true
+
+      - name: Compile Windows EXE
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force bin | Out-Null
+          lazbuild -B --bm=Release LCDPrintTranslator.lpi
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (-not (Test-Path "bin/LCDPrintTranslator.exe")) {
+            throw "Build finished but bin/LCDPrintTranslator.exe was not found."
+          }
+
+      - name: Publish EXE artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: LCDPrintTranslator-Windows
+          path: bin/LCDPrintTranslator.exe
+          if-no-files-found: error

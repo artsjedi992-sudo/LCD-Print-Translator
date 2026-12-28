@@ -275,9 +275,16 @@ var
 begin
   Result := '';
   EndPos := StartPos;
-  P := StartPos + Length('lcd.print');
-  while (P <= Length(S)) and (S[P] <= ' ') do
-    Inc(P);
+  { Accept spacing variations such as lcd . print ( ... ). }
+  P := StartPos + 3;
+  while (P <= Length(S)) and (S[P] <= ' ') do Inc(P);
+  if (P > Length(S)) or (S[P] <> '.') then Exit;
+  Inc(P);
+  while (P <= Length(S)) and (S[P] <= ' ') do Inc(P);
+  if (P + 4 > Length(S)) or
+     (UpperCase(Copy(S, P, 5)) <> 'PRINT') then Exit;
+  Inc(P, 5);
+  while (P <= Length(S)) and (S[P] <= ' ') do Inc(P);
   if (P > Length(S)) or (S[P] <> '(') then Exit;
 
   Depth := 0;
@@ -342,20 +349,23 @@ var
 begin
   ClearItems;
   P := 1;
-  while P <= Length(FSourceBytes) - Length('lcd.print') + 1 do
+  { Search for the LCD object name first, then let ParsePrintAt validate
+    the dot, print method and parentheses. This tolerates whitespace and
+    both lcd/LCD capitalization without matching longer identifiers. }
+  while P <= Length(FSourceBytes) - 2 do
   begin
-    if Copy(FSourceBytes, P, Length('lcd.print')) = 'lcd.print' then
+    if (LowerCase(Copy(FSourceBytes, P, 3)) = 'lcd') and
+       ((P = 1) or not IsIdentifierChar(FSourceBytes[P - 1])) and
+       ((P + 3 > Length(FSourceBytes)) or
+        not IsIdentifierChar(FSourceBytes[P + 3])) then
     begin
-      if (P = 1) or not IsIdentifierChar(FSourceBytes[P - 1]) then
+      Expr := ParsePrintAt(FSourceBytes, P, E);
+      if Expr <> '' then
       begin
-        Expr := ParsePrintAt(FSourceBytes, P, E);
-        if Expr <> '' then
-        begin
-          if HasCyrillic(Expr) then
-            AddItem(Expr);
-          P := E + 1;
-          Continue;
-        end;
+        if HasCyrillic(Expr) then
+          AddItem(Expr);
+        P := E + 1;
+        Continue;
       end;
     end;
     Inc(P);

@@ -35,14 +35,18 @@ type
     FItems: TList;
     FSourceBytes: AnsiString;
     FSourceFileName: string;
+    FSourceCodePage: Cardinal;
     procedure ClearItems;
     procedure ExtractPrints;
     procedure AddItem(const Expr: AnsiString);
     function ReadWholeFile(const FileName: string): AnsiString;
     procedure WriteWholeFile(const FileName: string; const Data: AnsiString);
-    function HasCyrillicUTF8(const S: AnsiString): Boolean;
+    function HasCyrillic(const S: AnsiString): Boolean;
+    function DetectCodePage(const S: AnsiString): Cardinal;
+    function IsValidUTF8(const S: AnsiString): Boolean;
+    function SkipTrivia(const S: AnsiString; var P: Integer): Boolean;
     function DisplayUTF8(const S: AnsiString): string;
-    function EncodeUTF8(const S: string): AnsiString;
+    function EncodeSourceText(const S: string): AnsiString;
     function CountUTF8Chars(const S: AnsiString): Integer;
     function ParsePrintAt(const S: AnsiString; StartPos: Integer;
       out EndPos: Integer): AnsiString;
@@ -61,6 +65,7 @@ implementation
 procedure TMainForm.FormCreate(Sender: TObject);
 begin
   FItems := TList.Create;
+  FSourceCodePage := CP_UTF8;
   SaveButton.Enabled := False;
   OriginalMemo.ReadOnly := True;
 end;
@@ -110,28 +115,99 @@ begin
   end;
 end;
 
-function TMainForm.HasCyrillicUTF8(const S: AnsiString): Boolean;
+function TMainForm.IsValidUTF8(const S: AnsiString): Boolean;
+var
+  I, N: Integer;
+  B: Byte;
+begin
+  Result := False;
+  I := 1;
+  while I <= Length(S) do
+  begin
+    B := Byte(S[I]);
+    if B < $80 then
+      Inc(I)
+    else if (B >= $C2) and (B <= $DF) then
+    begin
+      N := 2;
+      if I + N - 1 > Length(S) then Exit;
+      if (Byte(S[I + 1]) < $80) or (Byte(S[I + 1]) > $BF) then Exit;
+      Inc(I, N);
+    end
+    else if (B >= $E0) and (B <= $EF) then
+    begin
+      N := 3;
+      if I + N - 1 > Length(S) then Exit;
+      if (Byte(S[I + 1]) < $80) or (Byte(S[I + 1]) > $BF) then Exit;
+      if (Byte(S[I + 2]) < $80) or (Byte(S[I + 2]) > $BF) then Exit;
+      if (B = $E0) and (Byte(S[I + 1]) < $A0) then Exit;
+      if (B = $ED) and (Byte(S[I + 1]) >= $A0) then Exit;
+      Inc(I, N);
+    end
+    else if (B >= $F0) and (B <= $F4) then
+    begin
+      N := 4;
+      if I + N - 1 > Length(S) then Exit;
+      if (Byte(S[I + 1]) < $80) or (Byte(S[I + 1]) > $BF) then Exit;
+      if (Byte(S[I + 2]) < $80) or (Byte(S[I + 2]) > $BF) then Exit;
+      if (Byte(S[I + 3]) < $80) or (Byte(S[I + 3]) > $BF) then Exit;
+      if (B = $F0) and (Byte(S[I + 1]) < $90) then Exit;
+      if (B = $F4) and (Byte(S[I + 1]) > $8F) then Exit;
+      Inc(I, N);
+    end
+    else Exit;
+  end;
+  Result := True;
+end;
+
+function TMainForm.DetectCodePage(const S: AnsiString): Cardinal;
+begin
+  { UTF-8 BOM or a valid UTF-8 byte stream. Older Arduino files are often
+    saved as Windows-1251, so invalid UTF-8 is treated as CP1251. }
+  if (Length(S) >= 3) and (Byte(S[1]) = $EF) and
+     (Byte(S[2]) = $BB) and (Byte(S[3]) = $BF) then
+    Result := CP_UTF8
+  else if IsValidUTF8(S) then
+    Result := CP_UTF8
+  else
+    Result := 1251;
+end;
+
+function TMainForm.HasCyrillic(const S: AnsiString): Boolean;
 var
   I: Integer;
   B1, B2: Byte;
 begin
   Result := False;
-  I := 1;
-  while I < Length(S) do
+  if FSourceCodePage = CP_UTF8 then
   begin
-    B1 := Byte(S[I]);
-    B2 := Byte(S[I + 1]);
-
-    { Cyrillic UTF-8 letters. The previous version stopped D1 at $8F,
-      which missed many common Russian lowercase letters (р-я). }
-    if ((B1 = $D0) or (B1 = $D1) or
-        (B1 = $D2) or (B1 = $D3)) and
-       (B2 >= $80) and (B2 <= $BF) then
+    I := 1;
+    while I < Length(S) do
     begin
-      Result := True;
-      Exit;
+      B1 := Byte(S[I]);
+      B2 := Byte(S[I + 1]);
+      if ((B1 = $D0) or (B1 = $D1) or
+          (B1 = $D2) or (B1 = $D3)) and
+         (B2 >= $80) and (B2 <= $BF) then
+      begin
+        Result := True;
+        Exit;
+      end;
+      Inc(I);
     end;
-    Inc(I);
+  end
+  else
+  begin
+    for I := 1 to Length(S) do
+    begin
+      B1 := Byte(S[I]);
+      if ((B1 >= $C0) and (B1 <= $FF)) or
+         (B1 = $A8) or (B1 = $B8) then
+      begin
+        Result := True;
+        Exit;
+      end;
+    end;
   end;
 end;
 
@@ -139,13 +215,36 @@ function TMainForm.DisplayUTF8(const S: AnsiString): string;
 var
   W: WideString;
 begin
-  W := UTF8Decode(S);
+  if Length(S) = 0 then
+  begin
+    Result := '';
+    Exit;
+  end;
+  SetLength(W, MultiByteToWideChar(FSourceCodePage, 0, PAnsiChar(S),
+    Length(S), nil, 0));
+  if Length(W) > 0 then
+    MultiByteToWideChar(FSourceCodePage, 0, PAnsiChar(S), Length(S),
+      PWideChar(W), Length(W));
   Result := WideCharToString(PWideChar(W));
 end;
 
-function TMainForm.EncodeUTF8(const S: string): AnsiString;
+function TMainForm.EncodeSourceText(const S: string): AnsiString;
+var
+  W: WideString;
+  N: Integer;
 begin
-  Result := UTF8Encode(WideString(S));
+  W := WideString(S);
+  if Length(W) = 0 then
+  begin
+    Result := '';
+    Exit;
+  end;
+  N := WideCharToMultiByte(FSourceCodePage, 0, PWideChar(W), Length(W),
+    nil, 0, nil, nil);
+  SetLength(Result, N);
+  if N > 0 then
+    WideCharToMultiByte(FSourceCodePage, 0, PWideChar(W), Length(W),
+      PAnsiChar(Result), N, nil, nil);
 end;
 
 function TMainForm.CountUTF8Chars(const S: AnsiString): Integer;
@@ -253,7 +352,7 @@ begin
         Expr := ParsePrintAt(FSourceBytes, P, E);
         if Expr <> '' then
         begin
-          if HasCyrillicUTF8(Expr) then
+          if HasCyrillic(Expr) then
             AddItem(Expr);
           P := E + 1;
           Continue;
@@ -279,6 +378,7 @@ begin
     if not Dialog.Execute then Exit;
 
     FSourceBytes := ReadWholeFile(Dialog.FileName);
+    FSourceCodePage := DetectCodePage(FSourceBytes);
     FSourceFileName := Dialog.FileName;
     ExtractPrints;
     OriginalMemo.Clear;
@@ -312,7 +412,7 @@ var
 begin
   if ListView.Selected = nil then Exit;
   Obj := TPrintItem(ListView.Selected.Data);
-  Obj.EditedBytes := EncodeUTF8(EditMemo.Text);
+  Obj.EditedBytes := EncodeSourceText(EditMemo.Text);
 
   CountLabel.Caption := Format('Original: %d | Edited: %d characters',
     [CountUTF8Chars(Obj.OriginalBytes),

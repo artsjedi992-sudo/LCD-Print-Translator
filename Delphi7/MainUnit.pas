@@ -44,7 +44,6 @@ type
     function HasCyrillic(const S: AnsiString): Boolean;
     function DetectCodePage(const S: AnsiString): Cardinal;
     function IsValidUTF8(const S: AnsiString): Boolean;
-    function SkipTrivia(const S: AnsiString; var P: Integer): Boolean;
     function DisplayUTF8(const S: AnsiString): string;
     function EncodeSourceText(const S: string): AnsiString;
     function CountUTF8Chars(const S: AnsiString): Integer;

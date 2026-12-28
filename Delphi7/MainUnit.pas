@@ -121,8 +121,12 @@ begin
   begin
     B1 := Byte(S[I]);
     B2 := Byte(S[I + 1]);
-    if ((B1 = $D0) and (B2 >= $80) and (B2 <= $BF)) or
-       ((B1 = $D1) and (B2 >= $80) and (B2 <= $8F)) then
+
+    { Cyrillic UTF-8 letters. The previous version stopped D1 at $8F,
+      which missed many common Russian lowercase letters (р-я). }
+    if ((B1 = $D0) or (B1 = $D1) or
+        (B1 = $D2) or (B1 = $D3)) and
+       (B2 >= $80) and (B2 <= $BF) then
     begin
       Result := True;
       Exit;

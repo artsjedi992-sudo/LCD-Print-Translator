@@ -65,6 +65,13 @@ procedure TMainForm.FormCreate(Sender: TObject);
 begin
   FItems := TList.Create;
   FSourceCodePage := CP_UTF8;
+
+  { Force a Cyrillic-capable font mapping for Delphi 7 ANSI controls. }
+  Font.Charset := RUSSIAN_CHARSET;
+  ListView.Font.Charset := RUSSIAN_CHARSET;
+  OriginalMemo.Font.Charset := RUSSIAN_CHARSET;
+  EditMemo.Font.Charset := RUSSIAN_CHARSET;
+
   SaveButton.Enabled := False;
   OriginalMemo.ReadOnly := True;
 end;
@@ -213,18 +220,31 @@ end;
 function TMainForm.DisplayUTF8(const S: AnsiString): string;
 var
   W: WideString;
+  N: Integer;
+  DisplayBytes: AnsiString;
 begin
-  if Length(S) = 0 then
-  begin
-    Result := '';
-    Exit;
-  end;
-  SetLength(W, MultiByteToWideChar(FSourceCodePage, 0, PAnsiChar(S),
-    Length(S), nil, 0));
-  if Length(W) > 0 then
-    MultiByteToWideChar(FSourceCodePage, 0, PAnsiChar(S), Length(S),
-      PWideChar(W), Length(W));
-  Result := WideCharToString(PWideChar(W));
+  { Delphi 7 VCL controls are ANSI. Convert source text explicitly to
+    Windows-1251, which is the active ANSI code page on Bulgarian Windows. }
+  Result := '';
+  if Length(S) = 0 then Exit;
+
+  N := MultiByteToWideChar(FSourceCodePage, 0, PAnsiChar(S),
+    Length(S), nil, 0);
+  if N <= 0 then Exit;
+
+  SetLength(W, N);
+  if MultiByteToWideChar(FSourceCodePage, 0, PAnsiChar(S),
+    Length(S), PWideChar(W), N) <> N then Exit;
+
+  N := WideCharToMultiByte(1251, 0, PWideChar(W), Length(W),
+    nil, 0, nil, nil);
+  if N <= 0 then Exit;
+
+  SetLength(DisplayBytes, N);
+  if WideCharToMultiByte(1251, 0, PWideChar(W), Length(W),
+    PAnsiChar(DisplayBytes), N, nil, nil) <> N then Exit;
+
+  Result := string(DisplayBytes);
 end;
 
 function TMainForm.EncodeSourceText(const S: string): AnsiString;

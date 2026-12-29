@@ -346,85 +346,15 @@ procedure TMainForm.ExtractPrints;
 var
   P, E: Integer;
   Expr: AnsiString;
-  InLineComment, InBlockComment, InQuoted: Boolean;
-  QuoteChar: AnsiChar;
-  Escaped: Boolean;
 begin
   ClearItems;
   P := 1;
-  InLineComment := False;
-  InBlockComment := False;
-  InQuoted := False;
-  QuoteChar := #0;
-  Escaped := False;
 
-  while P <= Length(FSourceBytes) do
+  { Find the LCD object directly. ParsePrintAt validates the complete call,
+    including spaces, parentheses and quoted strings. }
+  while P <= Length(FSourceBytes) - 2 do
   begin
-    { Ignore C++ line comments. }
-    if InLineComment then
-    begin
-      if FSourceBytes[P] = #10 then
-        InLineComment := False;
-      Inc(P);
-      Continue;
-    end;
-
-    { Ignore C-style block comments. }
-    if InBlockComment then
-    begin
-      if (FSourceBytes[P] = '*') and
-         (P < Length(FSourceBytes)) and
-         (FSourceBytes[P + 1] = '/') then
-      begin
-        InBlockComment := False;
-        Inc(P, 2);
-      end
-      else
-        Inc(P);
-      Continue;
-    end;
-
-    { Ignore ordinary string and character literals outside lcd.print. }
-    if InQuoted then
-    begin
-      if Escaped then
-        Escaped := False
-      else if FSourceBytes[P] = '\\' then
-        Escaped := True
-      else if FSourceBytes[P] = QuoteChar then
-        InQuoted := False;
-      Inc(P);
-      Continue;
-    end;
-
-    if (FSourceBytes[P] = '/') and (P < Length(FSourceBytes)) then
-    begin
-      if FSourceBytes[P + 1] = '/' then
-      begin
-        InLineComment := True;
-        Inc(P, 2);
-        Continue;
-      end
-      else if FSourceBytes[P + 1] = '*' then
-      begin
-        InBlockComment := True;
-        Inc(P, 2);
-        Continue;
-      end;
-    end;
-
-    if (FSourceBytes[P] = '"') or (FSourceBytes[P] = '''') then
-    begin
-      InQuoted := True;
-      QuoteChar := FSourceBytes[P];
-      Escaped := False;
-      Inc(P);
-      Continue;
-    end;
-
-    { Search for lcd.print with optional spaces and any letter case. }
-    if (P <= Length(FSourceBytes) - 2) and
-       (LowerCase(Copy(FSourceBytes, P, 3)) = 'lcd') and
+    if (LowerCase(Copy(FSourceBytes, P, 3)) = 'lcd') and
        ((P = 1) or not IsIdentifierChar(FSourceBytes[P - 1])) and
        ((P + 3 > Length(FSourceBytes)) or
         not IsIdentifierChar(FSourceBytes[P + 3])) then
